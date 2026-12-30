@@ -36,6 +36,7 @@ interface DashboardSidebarProps {
   period: DateRangePreset;
   merchants: MerchantOption[];
   selectedMerchantId: string | null;
+  onTabChange: (tab: DashboardTab) => void;
   onNavigate: (href: string) => void;
 }
 
@@ -63,6 +64,7 @@ export default function DashboardSidebar({
   period,
   merchants,
   selectedMerchantId,
+  onTabChange,
   onNavigate,
 }: DashboardSidebarProps) {
   const merchantItems = merchants.map(({ merchant_id, merchant_name }) => ({
@@ -135,9 +137,17 @@ export default function DashboardSidebar({
                   key={id}
                   href={`/?${params.toString()}`}
                   onClick={(event) => {
-                    event.preventDefault();
-                    if (!isActive) {
-                      onNavigate(`/?${params.toString()}`);
+                    if (
+                      event.button === 0 &&
+                      !event.metaKey &&
+                      !event.ctrlKey &&
+                      !event.shiftKey &&
+                      !event.altKey
+                    ) {
+                      event.preventDefault();
+                      if (!isActive) {
+                        onTabChange(id);
+                      }
                     }
                   }}
                   aria-current={isActive ? "page" : undefined}

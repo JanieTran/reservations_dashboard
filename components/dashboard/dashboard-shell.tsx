@@ -1,11 +1,27 @@
 "use client";
 
-import { useTransition, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  useTransition,
+  type FormEvent,
+} from "react";
 import { useRouter } from "next/navigation";
 
 import type { DashboardTab } from "@/components/dashboard/dashboard-sidebar";
 import DashboardSidebar from "@/components/dashboard/dashboard-sidebar";
+import CancellationTab from "@/components/dashboard/cancellation-tab";
+import CustomersTab from "@/components/dashboard/customers-tab";
+import OverviewTab from "@/components/dashboard/overview-tab";
+import ReservationsTab from "@/components/dashboard/reservations-tab";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -16,7 +32,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { DateRangePreset } from "@/lib/ranges";
-import type { MerchantOption } from "@/lib/queries/dashboard-types";
+import type {
+  DashboardData,
+  MerchantOption,
+} from "@/lib/queries/dashboard-types";
 
 interface DashboardShellProps {
   activeTab: DashboardTab;
@@ -24,7 +43,7 @@ interface DashboardShellProps {
   dateRangeLabel: string;
   merchants: MerchantOption[];
   selectedMerchantId: string | null;
-  children: ReactNode;
+  dashboard: DashboardData | null;
 }
 
 function DashboardContentLoading() {
@@ -91,13 +110,21 @@ export default function DashboardShell({
   dateRangeLabel,
   merchants,
   selectedMerchantId,
-  children,
+  dashboard,
 }: DashboardShellProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [selectedTab, setSelectedTab] = useState(activeTab);
 
   function navigate(href: string) {
     startTransition(() => router.push(href, { scroll: false }));
+  }
+
+  function changeTab(tab: DashboardTab) {
+    setSelectedTab(tab);
+    const params = new URLSearchParams(window.location.search);
+    params.set("tab", tab);
+    window.history.pushState(null, "", `/?${params.toString()}`);
   }
 
   function handlePeriodSubmit(event: FormEvent<HTMLFormElement>) {
@@ -111,33 +138,53 @@ export default function DashboardShell({
     if (selectedMerchantId) {
       params.set("merchant_id", selectedMerchantId);
     }
+    params.set("tab", selectedTab);
     navigate(`/?${params.toString()}`);
   }
+
+  useEffect(() => {
+    function syncTabFromUrl() {
+      const tab = new URLSearchParams(window.location.search).get("tab");
+      if (
+        tab === "overview" ||
+        tab === "reservations" ||
+        tab === "cancellation" ||
+        tab === "customers"
+      ) {
+        setSelectedTab(tab);
+      }
+    }
+
+    window.addEventListener("popstate", syncTabFromUrl);
+    return () => window.removeEventListener("popstate", syncTabFromUrl);
+  }, []);
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background lg:flex-row">
       <DashboardSidebar
-        activeTab={activeTab}
+        activeTab={selectedTab}
         period={period}
         merchants={merchants}
         selectedMerchantId={selectedMerchantId}
+        onTabChange={changeTab}
         onNavigate={navigate}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="flex shrink-0 flex-col gap-4 border-b border-border px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
           <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-            {tabLabels[activeTab]}
+            {tabLabels[selectedTab]}
           </h1>
           <div className="flex flex-col gap-1 sm:items-end">
             <form
               onSubmit={handlePeriodSubmit}
               className="flex flex-wrap items-center gap-2"
             >
-              <input type="hidden" name="tab" value={activeTab} />
+              <input type="hidden" name="tab" value={selectedTab} />
               <span className="text-sm font-medium text-muted-foreground">
                 Date range
               </span>
               <Select
+                key={period}
                 name="period"
                 defaultValue={period}
                 items={periodOptions}
@@ -177,7 +224,33 @@ export default function DashboardShell({
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-6xl flex-col gap-6 p-5 sm:p-8">
-            {isPending ? <DashboardContentLoading /> : children}
+            {isPending ? (
+              <DashboardContentLoading />
+            ) : dashboard ? (
+              selectedTab === "overview" ? (
+                <OverviewTab data={dashboard} />
+              ) : selectedTab === "reservations" ? (
+                <ReservationsTab data={dashboard} />
+              ) : selectedTab === "cancellation" ? (
+                <CancellationTab data={dashboard} />
+              ) : (
+                <CustomersTab data={dashboard} />
+              )
+            ) : (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Unable to load dashboard data</CardTitle>
+                  <CardDescription>
+                    Could not connect to the database. Check that DATABASE_HOST
+                    and DATABASE_NAME are set, then try again.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="text-sm text-muted-foreground">
+                  The KPI summary will appear here once the connection
+                  succeeds.
+                </CardContent>
+              </Card>
+            )}
           </div>
         </main>
       </div>
