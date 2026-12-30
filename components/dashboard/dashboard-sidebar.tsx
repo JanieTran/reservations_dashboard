@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import { CalendarCheck, LayoutDashboard, ShieldAlert, Users } from "lucide-react";
 
@@ -37,6 +36,7 @@ interface DashboardSidebarProps {
   period: DateRangePreset;
   merchants: MerchantOption[];
   selectedMerchantId: string | null;
+  onNavigate: (href: string) => void;
 }
 
 const navigation: {
@@ -63,8 +63,8 @@ export default function DashboardSidebar({
   period,
   merchants,
   selectedMerchantId,
+  onNavigate,
 }: DashboardSidebarProps) {
-  const router = useRouter();
   const merchantItems = merchants.map(({ merchant_id, merchant_name }) => ({
     value: merchant_id,
     label: merchant_name,
@@ -100,7 +100,7 @@ export default function DashboardSidebar({
                   period,
                   merchant_id: value,
                 });
-                router.push(`/?${params.toString()}`, { scroll: false });
+                onNavigate(`/?${params.toString()}`);
               }}
             >
               <SelectTrigger
@@ -134,6 +134,12 @@ export default function DashboardSidebar({
                 <Link
                   key={id}
                   href={`/?${params.toString()}`}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    if (!isActive) {
+                      onNavigate(`/?${params.toString()}`);
+                    }
+                  }}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
                     "flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none",

@@ -22,6 +22,7 @@ import {
 import {
   getDateRange,
   isDateRangePreset,
+  toDateKey,
   type DateRangePreset,
 } from "@/lib/ranges";
 import { getSession } from "@/lib/session";
@@ -36,6 +37,20 @@ function isDashboardTab(value: string | undefined): value is DashboardTab {
     value === "reservations" ||
     value === "cancellation" ||
     value === "customers"
+  );
+}
+
+function formatDateRange(start: Date, end: Date): string {
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
+  return formatter.formatRange(
+    new Date(`${toDateKey(start)}T00:00:00.000Z`),
+    new Date(`${toDateKey(end)}T00:00:00.000Z`)
   );
 }
 
@@ -81,7 +96,7 @@ export default async function DashboardPage({
     <DashboardShell
       activeTab={activeTab}
       period={period}
-      dateRange={dateRange}
+      dateRangeLabel={`${formatDateRange(dateRange.currentStart, dateRange.currentEnd)} · Compared with ${formatDateRange(dateRange.previousStart, dateRange.previousEnd)}`}
       merchants={merchants}
       selectedMerchantId={selectedMerchantId}
     >

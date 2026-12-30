@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 export default function LoginForm() {
   // Router is used to send the user to the dashboard after a successful login.
   const router = useRouter();
+  const [isNavigating, startTransition] = useTransition();
 
   // Controlled form state for the two fields.
   const [username, setUsername] = useState("");
@@ -52,9 +53,8 @@ export default function LoginForm() {
         return;
       }
 
-      // Success: navigate to the dashboard and refresh
-      router.push("/");
-      router.refresh();
+      // Keep the submit button pending while the dashboard route loads.
+      startTransition(() => router.push("/"));
     } catch {
       // Network failure / fetch threw (e.g. server unreachable).
       setError("Login failed");
@@ -97,8 +97,16 @@ export default function LoginForm() {
               />
             </div>
             {error && <p className="text-destructive text-sm">{error}</p>}
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? "Connecting…" : "Sign in"}
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={loading || isNavigating}
+            >
+              {loading
+                ? "Connecting…"
+                : isNavigating
+                  ? "Loading dashboard…"
+                  : "Sign in"}
             </Button>
           </form>
         </CardContent>
