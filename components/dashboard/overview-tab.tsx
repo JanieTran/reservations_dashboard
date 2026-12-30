@@ -3,7 +3,6 @@ import HeatmapCard, {
   type HeatmapRow as HeatmapGridRow,
 } from "@/components/charts/heatmap-card";
 import DailyTrend from "@/components/charts/daily-trend";
-import DonutChart from "@/components/charts/donut-chart";
 import KpiGrid from "@/components/dashboard/kpi-grid";
 import StackedBarCard from "@/components/charts/stacked-bar-chart-card";
 import type { DashboardData } from "@/lib/queries/dashboard";

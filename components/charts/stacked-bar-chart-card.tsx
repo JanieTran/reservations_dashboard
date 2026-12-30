@@ -68,6 +68,20 @@ export default function StackedBarCard<T extends Record<string, unknown>>({
     yDomain ?? (valueMode === "percent" ? [0, 100] : undefined);
   const isHorizontal = layout === "horizontal";
 
+  if (data.length === 0) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>{title}</CardTitle>
+          <CardDescription>{description}</CardDescription>
+        </CardHeader>
+        <CardContent className="text-sm text-muted-foreground">
+          No data available for the selected period.
+        </CardContent>
+      </Card>
+    );
+  }
+
   const formatTick = (value: number) =>
     valueMode === "percent" ? `${value.toFixed(0)}%` : `${Math.round(value)}`;
 

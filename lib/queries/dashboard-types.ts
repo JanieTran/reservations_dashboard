@@ -24,13 +24,33 @@ export interface TableUtilisationRow {
   table_utilisation_rate: number | string | null;
 }
 
-export interface EventTypeByLocationRow {
-  service_location_name?: string;
-  total_bookings?: number | string | null;
-  banquet_count?: number | string | null;
-  dine_in_count?: number | string | null;
-  banquet_rate?: number | string | null;
-  dine_in_rate?: number | string | null;
+export interface ReservationsByLocationMixRow {
+  service_location_name?: string | null;
+  dimension: "booking_channel" | "banquet_type";
+  segment?: string | null;
+  reservations: number | string | null;
+}
+
+export interface ReservationsBySegmentRow {
+  dimension: "location" | "booking_channel" | "event_type" | "banquet_type";
+  segment?: string | null;
+  reservations: number | string | null;
+  cancelled: number | string | null;
+  no_show: number | string | null;
+  cancel_rate: number | string | null;
+  guests_lost: number | string | null;
+}
+
+export interface BookingsProfileByGroupRow {
+  group_dimension: "location" | "booking_channel";
+  group_segment?: string | null;
+  dimension:
+    | "event_type"
+    | "customer_type"
+    | "guest_nationality"
+    | "booking_customer_gender";
+  segment?: string | null;
+  bookings: number | string | null;
 }
 
 export interface KpiRow {
@@ -51,52 +71,9 @@ export interface PartySizeRow {
   average_party_size: string;
 }
 
-export interface ReservationCountByLocationRow {
-  service_location_name?: string | null;
-  reservations: number | string | null;
-}
-
-export interface BookingChannelRateRow {
-  booking_channel: string;
-  cancel_or_no_show_rate: number | string | null;
-}
-
-export interface CancelRateRow {
-  booking_channel?: string;
-  service_location_name?: string;
-  event_type?: string;
-  banquet_type?: string;
-  cancel_rate: number | string | null;
-}
-
 export interface CancelReasonsCountRow {
   cancel_reason?: string;
   reservations: number | string | null;
-}
-
-export interface CustomerTypeRow {
-  service_location_name?: string;
-  booking_channel?: string;
-  new_count?: number | string | null;
-  returning_count?: number | string | null;
-  new_rate?: number | string | null;
-  returning_rate?: number | string | null;
-}
-
-export interface CustomerNationalityRow {
-  service_location_name?: string;
-  vietnamese_count?: number | string | null;
-  foreigner_count?: number | string | null;
-  vietnamese_rate?: number | string | null;
-  foreigner_rate?: number | string | null;
-}
-
-export interface BookingCustomerGenderRow {
-  service_location_name?: string;
-  female_count?: number | string | null;
-  male_count?: number | string | null;
-  female_rate?: number | string | null;
-  male_rate?: number | string | null;
 }
 
 // ---- normalized dashboard data ----
@@ -213,22 +190,13 @@ export interface DashboardQueryRow {
   daily: DailyRow[] | null;
   heatmap: HeatmapRow[] | null;
   table_utilisation_heatmap: TableUtilisationRow[] | null;
-  event_type_by_location: EventTypeByLocationRow[] | null;
-  resv_count_by_locations: ReservationCountByLocationRow[] | null;
   party_size: PartySizeRow[] | null;
-  booking_channel: BreakdownRow[] | null;
-  banquet_type: BreakdownRow[] | null;
   resv_day_of_week: BreakdownRow[] | null;
   resv_lead_time: BreakdownRow[] | null;
-  cancel_by_location: CancelRateRow[] | null;
-  cancel_by_channel: CancelRateRow[] | null;
-  cancel_by_event_type: CancelRateRow[] | null;
-  cancel_by_banquet_type: CancelRateRow[] | null;
+  reservations_by_location_mix: ReservationsByLocationMixRow[] | null;
+  reservations_by_segment: ReservationsBySegmentRow[] | null;
+  bookings_profile_by_group: BookingsProfileByGroupRow[] | null;
   cancel_reasons_count: CancelReasonsCountRow[] | null;
-  customer_type: CustomerTypeRow[] | null;
-  customer_type_by_channel: CustomerTypeRow[] | null;
-  customer_nationality: CustomerNationalityRow[] | null;
-  booking_customer_gender: BookingCustomerGenderRow[] | null;
 }
 
 export interface MerchantOption {

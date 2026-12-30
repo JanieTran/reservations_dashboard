@@ -2,23 +2,18 @@ import { toDateKey } from "@/lib/ranges";
 
 import type {
   BookingChannelRatePoint,
-  BookingChannelRateRow,
   BookingCustomerGenderPoint,
-  BookingCustomerGenderRow,
+  BookingsProfileByGroupRow,
   BreakdownPoint,
   BreakdownRow,
   CancelRatePoint,
-  CancelRateRow,
   CancelReasonsCountRow,
   CustomerNationalityPoint,
-  CustomerNationalityRow,
   CustomerTypeChannelPoint,
   CustomerTypeLocationPoint,
-  CustomerTypeRow,
   DailyPoint,
   DailyRow,
   EventTypeByLocationPoint,
-  EventTypeByLocationRow,
   HeatmapPoint,
   HeatmapRow,
   KpiData,
@@ -26,13 +21,19 @@ import type {
   KpiRow,
   PartySizePoint,
   PartySizeRow,
-  ReservationCountByLocationRow,
+  ReservationsByLocationMixRow,
+  ReservationsBySegmentRow,
   TableUtilisationHeatmapData,
   TableUtilisationRow,
 } from "./dashboard-types";
 
 function toNumber(value: number | string | null | undefined): number {
   return Number(value ?? 0);
+}
+
+function roundPercent(numerator: number, denominator: number): number {
+  if (denominator === 0) return 0;
+  return Math.round((numerator / denominator) * 10000) / 100;
 }
 
 export function breakdownFromRows(
@@ -120,16 +121,37 @@ export function tableUtilisationHeatmapFromRows(
 }
 
 export function eventTypeByLocationFromRows(
-  rows: EventTypeByLocationRow[]
+  rows: BookingsProfileByGroupRow[]
 ): EventTypeByLocationPoint[] {
-  return rows.map((row) => ({
-    service_location_name: String(row.service_location_name ?? "Unknown"),
-    total_bookings: toNumber(row.total_bookings ?? 0),
-    banquet_count: toNumber(row.banquet_count ?? 0),
-    dine_in_count: toNumber(row.dine_in_count ?? 0),
-    banquet_rate: toNumber(row.banquet_rate ?? 0),
-    dine_in_rate: toNumber(row.dine_in_rate ?? 0),
-  }));
+  const counts = new Map<string, Map<string, number>>();
+
+  for (const row of rows) {
+    if (row.group_dimension !== "location" || row.dimension !== "event_type") continue;
+
+    const location = String(row.group_segment ?? "Unknown");
+    const segment = String(row.segment ?? "Unknown");
+    const locationCounts = counts.get(location) ?? new Map<string, number>();
+    locationCounts.set(segment, toNumber(row.bookings));
+    counts.set(location, locationCounts);
+  }
+
+  return [...counts.entries()].map(([service_location_name, locationCounts]) => {
+    const banquet_count = locationCounts.get("Banquet") ?? 0;
+    const dine_in_count = locationCounts.get("Dine In") ?? 0;
+    const total_bookings = [...locationCounts.values()].reduce(
+      (sum, count) => sum + count,
+      0
+    );
+
+    return {
+      service_location_name,
+      total_bookings,
+      banquet_count,
+      dine_in_count,
+      banquet_rate: roundPercent(banquet_count, total_bookings),
+      dine_in_rate: roundPercent(dine_in_count, total_bookings),
+    };
+  });
 }
 
 function zeroedPeriod(period: "current" | "previous"): KpiPeriod {
@@ -174,31 +196,52 @@ export function partySizeFromRows(rows: PartySizeRow[]): PartySizePoint[] {
 }
 
 export function resvCountByLocationFromRows(
-  rows: ReservationCountByLocationRow[]
+  rows: ReservationsBySegmentRow[]
 ): BreakdownPoint[] {
-  return rows.map((row) => ({
-    label: String(row.service_location_name ?? "Unknown"),
-    reservations: toNumber(row.reservations),
-  }));
+  return rows
+    .filter((row) => row.dimension === "location")
+    .map((row) => ({
+      label: String(row.segment ?? "Unknown"),
+      reservations: toNumber(row.reservations),
+    }))
+    .sort((a, b) => b.reservations - a.reservations);
+}
+
+export function breakdownByLocationMixFromRows(
+  rows: ReservationsByLocationMixRow[],
+  dimension: "booking_channel" | "banquet_type"
+): BreakdownPoint[] {
+  return rows
+    .filter((row) => row.dimension === dimension)
+    .map((row) => ({
+      label: String(row.segment ?? "Unknown"),
+      reservations: toNumber(row.reservations),
+    }))
+    .sort((a, b) => b.reservations - a.reservations);
 }
 
 export function bookingChannelRatesFromRows(
-  rows: BookingChannelRateRow[]
+  rows: ReservationsBySegmentRow[]
 ): BookingChannelRatePoint[] {
-  return rows.map((row) => ({
-    booking_channel: row.booking_channel,
-    cancel_or_no_show_rate: toNumber(row.cancel_or_no_show_rate),
-  }));
+  return rows
+    .filter((row) => row.dimension === "booking_channel")
+    .map((row) => ({
+      booking_channel: String(row.segment ?? "Unknown"),
+      cancel_or_no_show_rate: toNumber(row.cancel_rate),
+    }));
 }
 
 export function cancelRatesFromRows(
-  rows: CancelRateRow[],
-  labelKey: "booking_channel" | "service_location_name" | "event_type" | "banquet_type"
+  rows: ReservationsBySegmentRow[],
+  dimension: "location" | "booking_channel" | "event_type" | "banquet_type"
 ): CancelRatePoint[] {
-  return rows.map((row) => ({
-    label: String(row[labelKey] ?? "Unknown"),
-    cancel_rate: toNumber(row.cancel_rate),
-  }));
+  return rows
+    .filter((row) => row.dimension === dimension)
+    .map((row) => ({
+      label: String(row.segment ?? "Unknown"),
+      cancel_rate: toNumber(row.cancel_rate),
+    }))
+    .sort((a, b) => b.cancel_rate - a.cancel_rate);
 }
 
 export function cancelReasonsCountFromRows(
@@ -210,53 +253,111 @@ export function cancelReasonsCountFromRows(
   }));
 }
 
+type ProfileCounts = Record<string, number>;
+
+function profileCountsByGroup(
+  rows: BookingsProfileByGroupRow[],
+  groupDimension: "location" | "booking_channel",
+  profileDimension:
+    | "event_type"
+    | "customer_type"
+    | "guest_nationality"
+    | "booking_customer_gender"
+): Map<string, ProfileCounts> {
+  const counts = new Map<string, ProfileCounts>();
+
+  for (const row of rows) {
+    if (
+      row.group_dimension !== groupDimension ||
+      row.dimension !== profileDimension
+    ) continue;
+
+    const group = String(row.group_segment ?? "Unknown");
+    const segment = String(row.segment ?? "Unknown");
+    const groupCounts = counts.get(group) ?? {};
+    groupCounts[segment] = toNumber(row.bookings);
+    counts.set(group, groupCounts);
+  }
+
+  return counts;
+}
+
 export function customerTypeByLocationFromRows(
-  rows: CustomerTypeRow[]
+  rows: BookingsProfileByGroupRow[]
 ): CustomerTypeLocationPoint[] {
-  return rows
-    .map((row) => {
-      return {
-        service_location_name: String(row.service_location_name ?? "Unknown"),
-        new_count: toNumber(row.new_count ?? 0),
-        returning_count: toNumber(row.returning_count ?? 0),
-        new_rate: toNumber(row.new_rate ?? 0),
-        returning_rate: toNumber(row.returning_rate ?? 0),
-      };
-    })
+  const counts = profileCountsByGroup(rows, "location", "customer_type");
+
+  return [...counts.entries()].map(([service_location_name, values]) => {
+    const new_count = values.New ?? 0;
+    const returning_count = values.Returning ?? 0;
+    const total = new_count + returning_count;
+    return {
+      service_location_name,
+      new_count,
+      returning_count,
+      new_rate: roundPercent(new_count, total),
+      returning_rate: roundPercent(returning_count, total),
+    };
+  });
 }
 
 export function customerTypeByChannelFromRows(
-  rows: CustomerTypeRow[]
+  rows: BookingsProfileByGroupRow[]
 ): CustomerTypeChannelPoint[] {
-  return rows.map((row) => ({
-    booking_channel: String(row.booking_channel ?? "Unknown"),
-    new_count: toNumber(row.new_count ?? 0),
-    returning_count: toNumber(row.returning_count ?? 0),
-    new_rate: toNumber(row.new_rate ?? 0),
-    returning_rate: toNumber(row.returning_rate ?? 0),
-  }));
+  const counts = profileCountsByGroup(rows, "booking_channel", "customer_type");
+
+  return [...counts.entries()].map(([booking_channel, values]) => {
+    const new_count = values.New ?? 0;
+    const returning_count = values.Returning ?? 0;
+    const total = new_count + returning_count;
+    return {
+      booking_channel,
+      new_count,
+      returning_count,
+      new_rate: roundPercent(new_count, total),
+      returning_rate: roundPercent(returning_count, total),
+    };
+  });
 }
 
 export function customerNationalityFromRows(
-  rows: CustomerNationalityRow[]
+  rows: BookingsProfileByGroupRow[]
 ): CustomerNationalityPoint[] {
-  return rows.map((row) => ({
-    service_location_name: String(row.service_location_name ?? "Unknown"),
-    vietnamese_count: toNumber(row.vietnamese_count ?? 0),
-    foreigner_count: toNumber(row.foreigner_count ?? 0),
-    vietnamese_rate: toNumber(row.vietnamese_rate ?? 0),
-    foreigner_rate: toNumber(row.foreigner_rate ?? 0),
-  }));
+  const counts = profileCountsByGroup(rows, "location", "guest_nationality");
+
+  return [...counts.entries()].map(([service_location_name, values]) => {
+    const vietnamese_count = values.Vietnamese ?? 0;
+    const foreigner_count = values.Foreigner ?? 0;
+    const total = vietnamese_count + foreigner_count;
+    return {
+      service_location_name,
+      vietnamese_count,
+      foreigner_count,
+      vietnamese_rate: roundPercent(vietnamese_count, total),
+      foreigner_rate: roundPercent(foreigner_count, total),
+    };
+  });
 }
 
 export function bookingCustomerGenderFromRows(
-  rows: BookingCustomerGenderRow[]
+  rows: BookingsProfileByGroupRow[]
 ): BookingCustomerGenderPoint[] {
-  return rows.map((row) => ({
-    service_location_name: String(row.service_location_name ?? "Unknown"),
-    female_count: toNumber(row.female_count ?? 0),
-    male_count: toNumber(row.male_count ?? 0),
-    female_rate: toNumber(row.female_rate ?? 0),
-    male_rate: toNumber(row.male_rate ?? 0),
-  }));
+  const counts = profileCountsByGroup(
+    rows,
+    "location",
+    "booking_customer_gender"
+  );
+
+  return [...counts.entries()].map(([service_location_name, values]) => {
+    const female_count = values.Female ?? 0;
+    const male_count = values.Male ?? 0;
+    const total = female_count + male_count;
+    return {
+      service_location_name,
+      female_count,
+      male_count,
+      female_rate: roundPercent(female_count, total),
+      male_rate: roundPercent(male_count, total),
+    };
+  });
 }
