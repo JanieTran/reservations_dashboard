@@ -135,9 +135,7 @@ export default function StackedBarCard<T extends Record<string, unknown>>({
   const activeYDomain =
     yDomain ?? (valueMode === "percent" ? [0, 100] : undefined);
   const isHorizontal = layout === "horizontal";
-  const activeBarColors = barColors.slice(
-    -Math.min(stackKeys.length, barColors.length)
-  );
+  const activeBarColors = barColors;
 
   if (data.length === 0) {
     return (
