@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import {
   Bar,
   BarChart,
@@ -14,6 +15,7 @@ import {
 
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -49,6 +51,7 @@ interface BarChartCardProps<T extends object> {
   referenceLine?: {
     value: number;
   };
+  headerAction?: ReactNode;
 }
 
 export default function BarChartCard<T extends object>({
@@ -71,6 +74,7 @@ export default function BarChartCard<T extends object>({
   layout = "vertical",
   className,
   referenceLine,
+  headerAction,
 }: BarChartCardProps<T>) {
   const formatNumber = (value: unknown) => {
     const numeric = Number(value ?? 0);
@@ -104,6 +108,7 @@ export default function BarChartCard<T extends object>({
         <CardHeader>
           <CardTitle>{title}</CardTitle>
           <CardDescription>{description}</CardDescription>
+          {headerAction ? <CardAction>{headerAction}</CardAction> : null}
         </CardHeader>
         <CardContent className="text-muted-foreground text-sm">
           No data available for the selected period.
@@ -117,6 +122,7 @@ export default function BarChartCard<T extends object>({
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
+        {headerAction ? <CardAction>{headerAction}</CardAction> : null}
       </CardHeader>
       <CardContent>
         <div className="h-64 w-full">

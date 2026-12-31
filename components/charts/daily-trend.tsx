@@ -123,7 +123,7 @@ export default function DailyTrend({ data }: DailyTrendProps) {
                 type="monotone"
                 dataKey={previousKey}
                 name="Previous"
-                stroke="var(--chart-2)"
+                stroke="var(--chart-3)"
                 strokeWidth={2}
                 strokeDasharray="4 4"
                 strokeOpacity={0.7}

@@ -154,40 +154,20 @@ export interface CancelRatePoint {
   cancel_rate: number;
 }
 
-export interface CustomerTypeLocationPoint {
-  [key: string]: string | number | undefined;
-  service_location_name: string;
+export interface CustomerProfileByGroupPoint {
+  group_dimension: "location" | "booking_channel";
+  group_segment: string;
   new_count: number;
   returning_count: number;
-  new_rate: number;
-  returning_rate: number;
-}
-
-export interface CustomerTypeChannelPoint {
-  [key: string]: string | number | undefined;
-  booking_channel: string;
-  new_count: number;
-  returning_count: number;
-  new_rate: number;
-  returning_rate: number;
-}
-
-export interface CustomerNationalityPoint {
-  [key: string]: string | number | undefined;
-  service_location_name: string;
   vietnamese_count: number;
   foreigner_count: number;
+  male_count: number;
+  female_count: number;
+  returning_rate: number;
   vietnamese_rate: number;
   foreigner_rate: number;
-}
-
-export interface BookingCustomerGenderPoint {
-  [key: string]: string | number | undefined;
-  service_location_name: string;
-  female_count: number;
-  male_count: number;
-  female_rate: number;
   male_rate: number;
+  female_rate: number;
 }
 
 export interface DashboardQueryRow {
@@ -225,10 +205,7 @@ export interface DashboardData {
   cancel_by_banquet_type: CancelRatePoint[];
   cancel_reasons_count: BreakdownPoint[];
   booking_channel_rate: BookingChannelRatePoint[];
-  customer_type: CustomerTypeLocationPoint[];
-  customer_type_by_channel: CustomerTypeChannelPoint[];
-  customer_nationality: CustomerNationalityPoint[];
-  booking_customer_gender: BookingCustomerGenderPoint[];
+  customer_profile_by_group: CustomerProfileByGroupPoint[];
 }
 
 export const SAMPLE_KPI_DATA: KpiData = {

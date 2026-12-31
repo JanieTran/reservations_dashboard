@@ -5,12 +5,9 @@ import { toDateKey, type DateRange } from "@/lib/ranges";
 
 import {
   bookingChannelRatesFromRows,
-  bookingCustomerGenderFromRows,
   cancelRatesFromRows,
   cancelReasonsCountFromRows,
-  customerNationalityFromRows,
-  customerTypeByChannelFromRows,
-  customerTypeByLocationFromRows,
+  customerProfileByGroupFromRows,
   dailyFromRows,
   eventTypeByLocationFromRows,
   heatmapFromRows,
@@ -422,9 +419,6 @@ export async function getDashboardData(
       row?.cancel_reasons_count ?? []
     ),
     booking_channel_rate: bookingChannelRatesFromRows(segmentMetrics),
-    customer_type: customerTypeByLocationFromRows(profile),
-    customer_type_by_channel: customerTypeByChannelFromRows(profile),
-    customer_nationality: customerNationalityFromRows(profile),
-    booking_customer_gender: bookingCustomerGenderFromRows(profile),
+    customer_profile_by_group: customerProfileByGroupFromRows(profile),
   };
 }

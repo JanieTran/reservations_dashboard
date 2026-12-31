@@ -2,14 +2,11 @@ import { toDateKey } from "@/lib/ranges";
 
 import type {
   BookingChannelRatePoint,
-  BookingCustomerGenderPoint,
   BookingsProfileByGroupRow,
   BreakdownPoint,
   CancelRatePoint,
   CancelReasonsCountRow,
-  CustomerNationalityPoint,
-  CustomerTypeChannelPoint,
-  CustomerTypeLocationPoint,
+  CustomerProfileByGroupPoint,
   DailyPoint,
   DailyRow,
   EventTypeByLocationPoint,
@@ -312,82 +309,90 @@ function profileCountsByGroup(
   return counts;
 }
 
-export function customerTypeByLocationFromRows(
+export function customerProfileByGroupFromRows(
   rows: BookingsProfileByGroupRow[]
-): CustomerTypeLocationPoint[] {
-  const counts = profileCountsByGroup(rows, "location", "customer_type");
+): CustomerProfileByGroupPoint[] {
+  const dimensions = [
+    "customer_type",
+    "guest_nationality",
+    "booking_customer_gender",
+  ] as const;
+  const profiles = new Map<
+    string,
+    {
+      group_dimension: CustomerProfileByGroupPoint["group_dimension"];
+      group_segment: string;
+      customer_type: ProfileCounts;
+      guest_nationality: ProfileCounts;
+      booking_customer_gender: ProfileCounts;
+    }
+  >();
 
-  return [...counts.entries()].map(([service_location_name, values]) => {
-    const new_count = values.New ?? 0;
-    const returning_count = values.Returning ?? 0;
-    const total = new_count + returning_count;
+  for (const dimension of dimensions) {
+    const counts = profileCountsByGroup(rows, "location", dimension);
+    const channelCounts = profileCountsByGroup(
+      rows,
+      "booking_channel",
+      dimension
+    );
+
+    for (const [group_segment, values] of counts) {
+      const key = `location:${group_segment}`;
+      const profile = profiles.get(key) ?? {
+        group_dimension: "location",
+        group_segment,
+        customer_type: {},
+        guest_nationality: {},
+        booking_customer_gender: {},
+      };
+      profile[dimension] = values;
+      profiles.set(key, profile);
+    }
+    for (const [group_segment, values] of channelCounts) {
+      const key = `booking_channel:${group_segment}`;
+      const profile = profiles.get(key) ?? {
+        group_dimension: "booking_channel",
+        group_segment,
+        customer_type: {},
+        guest_nationality: {},
+        booking_customer_gender: {},
+      };
+      profile[dimension] = values;
+      profiles.set(key, profile);
+    }
+  }
+
+  return [...profiles.values()].map((profile) => {
+    const new_count = profile.customer_type.New ?? 0;
+    const returning_count = profile.customer_type.Returning ?? 0;
+    const vietnamese_count = profile.guest_nationality.Vietnamese ?? 0;
+    const foreigner_count = profile.guest_nationality.Foreigner ?? 0;
+    const female_count = profile.booking_customer_gender.Female ?? 0;
+    const male_count = profile.booking_customer_gender.Male ?? 0;
+
     return {
-      service_location_name,
+      group_dimension: profile.group_dimension,
+      group_segment: profile.group_segment,
       new_count,
       returning_count,
-      new_rate: roundPercent(new_count, total),
-      returning_rate: roundPercent(returning_count, total),
-    };
-  });
-}
-
-export function customerTypeByChannelFromRows(
-  rows: BookingsProfileByGroupRow[]
-): CustomerTypeChannelPoint[] {
-  const counts = profileCountsByGroup(rows, "booking_channel", "customer_type");
-
-  return [...counts.entries()].map(([booking_channel, values]) => {
-    const new_count = values.New ?? 0;
-    const returning_count = values.Returning ?? 0;
-    const total = new_count + returning_count;
-    return {
-      booking_channel,
-      new_count,
-      returning_count,
-      new_rate: roundPercent(new_count, total),
-      returning_rate: roundPercent(returning_count, total),
-    };
-  });
-}
-
-export function customerNationalityFromRows(
-  rows: BookingsProfileByGroupRow[]
-): CustomerNationalityPoint[] {
-  const counts = profileCountsByGroup(rows, "location", "guest_nationality");
-
-  return [...counts.entries()].map(([service_location_name, values]) => {
-    const vietnamese_count = values.Vietnamese ?? 0;
-    const foreigner_count = values.Foreigner ?? 0;
-    const total = vietnamese_count + foreigner_count;
-    return {
-      service_location_name,
       vietnamese_count,
       foreigner_count,
-      vietnamese_rate: roundPercent(vietnamese_count, total),
-      foreigner_rate: roundPercent(foreigner_count, total),
-    };
-  });
-}
-
-export function bookingCustomerGenderFromRows(
-  rows: BookingsProfileByGroupRow[]
-): BookingCustomerGenderPoint[] {
-  const counts = profileCountsByGroup(
-    rows,
-    "location",
-    "booking_customer_gender"
-  );
-
-  return [...counts.entries()].map(([service_location_name, values]) => {
-    const female_count = values.Female ?? 0;
-    const male_count = values.Male ?? 0;
-    const total = female_count + male_count;
-    return {
-      service_location_name,
-      female_count,
       male_count,
-      female_rate: roundPercent(female_count, total),
-      male_rate: roundPercent(male_count, total),
+      female_count,
+      returning_rate: roundPercent(
+        returning_count,
+        new_count + returning_count
+      ),
+      vietnamese_rate: roundPercent(
+        vietnamese_count,
+        vietnamese_count + foreigner_count
+      ),
+      foreigner_rate: roundPercent(
+        foreigner_count,
+        vietnamese_count + foreigner_count
+      ),
+      male_rate: roundPercent(male_count, male_count + female_count),
+      female_rate: roundPercent(female_count, male_count + female_count),
     };
   });
 }
