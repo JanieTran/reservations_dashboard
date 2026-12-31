@@ -4,10 +4,8 @@ import { query } from "@/lib/db";
 import { toDateKey, type DateRange } from "@/lib/ranges";
 
 import {
-  breakdownFromRows,
   bookingChannelRatesFromRows,
   bookingCustomerGenderFromRows,
-  breakdownByLocationMixFromRows,
   cancelRatesFromRows,
   cancelReasonsCountFromRows,
   customerNationalityFromRows,
@@ -18,7 +16,8 @@ import {
   heatmapFromRows,
   kpisFromRows,
   partySizeFromRows,
-  resvCountByLocationFromRows,
+  reservationsCountFromRows,
+  reservationsByLocationMixFromRows,
   tableUtilisationHeatmapFromRows,
 } from "./dashboard-parsers";
 import type {
@@ -263,40 +262,25 @@ WITH filtered_bookings AS (
   FROM current_reservations
   GROUP BY 1
 )
-,resv_day_of_week AS (
-  SELECT
-    weekday
-    ,LEFT(TO_CHAR(reserved_at, 'Day'), 3) AS weekday_label
-    ,COUNT(*) AS reservations
-  FROM current_reservations
-  GROUP BY 1, 2
-)
-,resv_lead_time AS (
-  SELECT
-    SUBSTR(lead_time, 2, 1) AS lead_time_idx
-    ,SUBSTR(lead_time, 5) AS lead_time_label
-    ,COUNT(*) AS reservations
-  FROM current_reservations
-  GROUP BY 1, 2
-)
 ,reservations_by_location_mix AS (
   -- Mix per location, long format: one row per (location, dimension, segment).
-  -- Each reservation is unpivoted into one row per dimension via LATERAL VALUES,
-  -- so current_reservations is scanned once. Shares are computed in the dashboard.
   SELECT
     CR.service_location_name
     ,DIM.dimension
     ,DIM.segment
+    ,DIM.segment_order
     ,COUNT(*) AS reservations
   FROM current_reservations AS CR
   CROSS JOIN LATERAL (
     VALUES
-      ('booking_channel', CR.booking_channel)
-      ,('banquet_type', CR.banquet_type)  -- NULL for non-banquet reservations, dropped below
-  ) AS DIM(dimension, segment)
+      ('booking_channel', CR.booking_channel, NULL::INT)
+      ,('banquet_type', CR.banquet_type, NULL::INT)
+      ,('day_of_week', LEFT(TO_CHAR(CR.reserved_at, 'Day'), 3), CR.weekday::INT)
+      ,('lead_time', SUBSTR(CR.lead_time, 5), SUBSTR(CR.lead_time, 2, 1)::INT)
+  ) AS DIM(dimension, segment, segment_order)
   WHERE DIM.segment IS NOT NULL
     AND TRIM(DIM.segment) <> ''
-  GROUP BY 1, 2, 3
+  GROUP BY 1, 2, 3, 4
 )
 ,reservations_by_segment AS (
   -- Reservation metrics per (dimension, segment), long format: counts (for the location, channel
@@ -371,16 +355,14 @@ WITH filtered_bookings AS (
     ,(SELECT json_agg(heatmap ORDER BY weekday, hour) FROM heatmap) AS heatmap
     ,(SELECT json_agg(table_utilisation_heatmap ORDER BY booking_date) FROM table_utilisation_heatmap) AS table_utilisation_heatmap
     ,(SELECT json_agg(party_size ORDER BY average_party_size) FROM party_size) AS party_size
-    ,(SELECT json_agg(resv_day_of_week ORDER BY weekday) FROM resv_day_of_week) AS resv_day_of_week
-    ,(SELECT json_agg(resv_lead_time ORDER BY lead_time_idx) FROM resv_lead_time) AS resv_lead_time
-    ,(SELECT json_agg(reservations_by_location_mix ORDER BY service_location_name, dimension, reservations DESC) FROM reservations_by_location_mix) AS reservations_by_location_mix
+    ,(SELECT json_agg(reservations_by_location_mix ORDER BY service_location_name, dimension, segment_order NULLS LAST, segment) FROM reservations_by_location_mix) AS reservations_by_location_mix
     ,(SELECT json_agg(reservations_by_segment ORDER BY dimension, reservations DESC) FROM reservations_by_segment) AS reservations_by_segment
     ,(SELECT json_agg(bookings_profile_by_group ORDER BY group_dimension, group_segment, dimension, bookings DESC) FROM bookings_profile_by_group) AS bookings_profile_by_group
     ,(SELECT json_agg(cancel_reasons_count ORDER BY reservations DESC) FROM cancel_reasons_count) AS cancel_reasons_count
 )
 SELECT *
 FROM dashboard_data;
-`
+`;
 
 // ---- public api ----
 
@@ -420,21 +402,18 @@ export async function getDashboardData(
       range.currentEnd
     ),
     event_type_by_location: eventTypeByLocationFromRows(profile),
-    resv_count_by_locations: resvCountByLocationFromRows(segmentMetrics),
+    resv_count_by_locations: reservationsCountFromRows(
+      segmentMetrics,
+      "location"
+    ),
     party_size: partySizeFromRows(row?.party_size ?? []),
-    booking_channel: breakdownByLocationMixFromRows(
-      locationMix,
+    booking_channel: reservationsCountFromRows(
+      segmentMetrics,
       "booking_channel"
     ),
-    banquet_type: breakdownByLocationMixFromRows(locationMix, "banquet_type"),
-    resv_day_of_week: breakdownFromRows(
-      row?.resv_day_of_week ?? [],
-      "weekday_label"
-    ),
-    resv_lead_time: breakdownFromRows(
-      row?.resv_lead_time ?? [],
-      "lead_time_label"
-    ),
+    banquet_type: reservationsCountFromRows(segmentMetrics, "banquet_type"),
+    reservations_by_location_mix:
+      reservationsByLocationMixFromRows(locationMix),
     cancel_by_location: cancelRatesFromRows(segmentMetrics, "location"),
     cancel_by_channel: cancelRatesFromRows(segmentMetrics, "booking_channel"),
     cancel_by_event_type: cancelRatesFromRows(segmentMetrics, "event_type"),

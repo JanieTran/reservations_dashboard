@@ -1,9 +1,5 @@
 // ---- raw query rows ----
 
-export interface BreakdownRow {
-  [labelColumn: string]: string;
-}
-
 export interface DailyRow {
   period?: "current" | "previous";
   date: string;
@@ -26,8 +22,9 @@ export interface TableUtilisationRow {
 
 export interface ReservationsByLocationMixRow {
   service_location_name?: string | null;
-  dimension: "booking_channel" | "banquet_type";
+  dimension: "booking_channel" | "banquet_type" | "day_of_week" | "lead_time";
   segment?: string | null;
+  segment_order?: number | string | null;
   reservations: number | string | null;
 }
 
@@ -81,6 +78,15 @@ export interface CancelReasonsCountRow {
 export interface BreakdownPoint {
   label: string;
   reservations: number;
+}
+
+export interface ReservationsByLocationMixPoint {
+  service_location_name: string;
+  dimension: "booking_channel" | "banquet_type" | "day_of_week" | "lead_time";
+  segment: string;
+  segment_order: number | null;
+  reservations: number;
+  rate: number;
 }
 
 export interface DailyPoint {
@@ -191,8 +197,6 @@ export interface DashboardQueryRow {
   heatmap: HeatmapRow[] | null;
   table_utilisation_heatmap: TableUtilisationRow[] | null;
   party_size: PartySizeRow[] | null;
-  resv_day_of_week: BreakdownRow[] | null;
-  resv_lead_time: BreakdownRow[] | null;
   reservations_by_location_mix: ReservationsByLocationMixRow[] | null;
   reservations_by_segment: ReservationsBySegmentRow[] | null;
   bookings_profile_by_group: BookingsProfileByGroupRow[] | null;
@@ -214,8 +218,7 @@ export interface DashboardData {
   party_size: PartySizePoint[];
   booking_channel: BreakdownPoint[];
   banquet_type: BreakdownPoint[];
-  resv_day_of_week: BreakdownPoint[];
-  resv_lead_time: BreakdownPoint[];
+  reservations_by_location_mix: ReservationsByLocationMixPoint[];
   cancel_by_location: CancelRatePoint[];
   cancel_by_channel: CancelRatePoint[];
   cancel_by_event_type: CancelRatePoint[];
