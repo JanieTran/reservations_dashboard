@@ -2,11 +2,13 @@
 
 import {
   useEffect,
+  useRef,
   useState,
   useTransition,
   type FormEvent,
 } from "react";
 import { useRouter } from "next/navigation";
+import { Menu } from "lucide-react";
 
 import type { DashboardTab } from "@/components/dashboard/dashboard-sidebar";
 import DashboardSidebar from "@/components/dashboard/dashboard-sidebar";
@@ -115,6 +117,9 @@ export default function DashboardShell({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [selectedTab, setSelectedTab] = useState(activeTab);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const mobileMenuRef = useRef<HTMLDivElement>(null);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
 
   function navigate(href: string) {
     startTransition(() => router.push(href, { scroll: false }));
@@ -143,6 +148,43 @@ export default function DashboardShell({
   }
 
   useEffect(() => {
+    if (!isMobileMenuOpen) return;
+
+    const menuButton = mobileMenuButtonRef.current;
+    const focusableElements = () =>
+      mobileMenuRef.current?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+    focusableElements()?.[0]?.focus();
+
+    function handleMenuKeydown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setIsMobileMenuOpen(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const elements = focusableElements();
+      if (!elements?.length) return;
+      const first = elements[0];
+      const last = elements[elements.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    window.addEventListener("keydown", handleMenuKeydown);
+    return () => {
+      window.removeEventListener("keydown", handleMenuKeydown);
+      menuButton?.focus();
+    };
+  }, [isMobileMenuOpen]);
+
+  useEffect(() => {
     function syncTabFromUrl() {
       const tab = new URLSearchParams(window.location.search).get("tab");
       if (
@@ -162,6 +204,7 @@ export default function DashboardShell({
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background lg:flex-row">
       <DashboardSidebar
+        className="hidden lg:flex"
         activeTab={selectedTab}
         period={period}
         merchants={merchants}
@@ -169,18 +212,56 @@ export default function DashboardShell({
         onTabChange={changeTab}
         onNavigate={navigate}
       />
+      {isMobileMenuOpen && (
+        <div ref={mobileMenuRef} className="fixed inset-0 z-50 lg:hidden">
+          <button
+            type="button"
+            className="absolute inset-0 bg-black/50"
+            tabIndex={-1}
+            aria-label="Close dashboard menu"
+            onClick={() => setIsMobileMenuOpen(false)}
+          />
+          <DashboardSidebar
+            isMobileDrawer
+            activeTab={selectedTab}
+            period={period}
+            merchants={merchants}
+            selectedMerchantId={selectedMerchantId}
+            onTabChange={(tab) => {
+              changeTab(tab);
+              setIsMobileMenuOpen(false);
+            }}
+            onNavigate={navigate}
+            onClose={() => setIsMobileMenuOpen(false)}
+          />
+        </div>
+      )}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex shrink-0 flex-col gap-4 border-b border-border px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-            {tabLabels[selectedTab]}
-          </h1>
+        <header className="flex shrink-0 flex-col gap-2 border-b border-border px-3 py-2 sm:gap-4 sm:px-8 sm:py-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-h-9 items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="lg:hidden"
+              ref={mobileMenuButtonRef}
+              aria-label="Open dashboard menu"
+              aria-expanded={isMobileMenuOpen}
+              onClick={() => setIsMobileMenuOpen(true)}
+            >
+              <Menu aria-hidden="true" />
+            </Button>
+            <h1 className="text-lg font-bold tracking-tight sm:text-2xl">
+              {tabLabels[selectedTab]}
+            </h1>
+          </div>
           <div className="flex flex-col gap-1 sm:items-end">
             <form
               onSubmit={handlePeriodSubmit}
-              className="flex flex-wrap items-center gap-2"
+              className="flex items-center gap-2"
             >
               <input type="hidden" name="tab" value={selectedTab} />
-              <span className="text-sm font-medium text-muted-foreground">
+              <span className="hidden text-sm font-medium text-muted-foreground sm:inline">
                 Date range
               </span>
               <Select
@@ -192,7 +273,7 @@ export default function DashboardShell({
                 <SelectTrigger
                   id="dashboard-period"
                   aria-label="Date range"
-                  className="min-w-40"
+                  className="min-w-0 w-44 sm:min-w-40"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -213,11 +294,12 @@ export default function DashboardShell({
                   ))}
                 </SelectContent>
               </Select>
-              <Button type="submit" variant="default">
-                Apply
+              <Button type="submit" variant="default" className="h-8 px-3">
+                <span className="sm:hidden">Go</span>
+                <span className="hidden sm:inline">Apply</span>
               </Button>
             </form>
-            <p className="text-xs text-muted-foreground">
+            <p className="hidden text-xs text-muted-foreground sm:block">
               {dateRangeLabel}
             </p>
           </div>

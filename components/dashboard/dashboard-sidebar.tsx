@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { CalendarCheck, LayoutDashboard, ShieldAlert, Users } from "lucide-react";
+import {
+  CalendarCheck,
+  LayoutDashboard,
+  ShieldAlert,
+  Users,
+  X,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -36,8 +42,11 @@ interface DashboardSidebarProps {
   period: DateRangePreset;
   merchants: MerchantOption[];
   selectedMerchantId: string | null;
+  className?: string;
+  isMobileDrawer?: boolean;
   onTabChange: (tab: DashboardTab) => void;
   onNavigate: (href: string) => void;
+  onClose?: () => void;
 }
 
 const navigation: {
@@ -64,8 +73,11 @@ export default function DashboardSidebar({
   period,
   merchants,
   selectedMerchantId,
+  className,
+  isMobileDrawer = false,
   onTabChange,
   onNavigate,
+  onClose,
 }: DashboardSidebarProps) {
   const merchantItems = merchants.map(({ merchant_id, merchant_name }) => ({
     value: merchant_id,
@@ -73,8 +85,17 @@ export default function DashboardSidebar({
   }));
 
   return (
-    <Sidebar>
-      <SidebarHeader>
+    <Sidebar
+      className={cn(
+        isMobileDrawer &&
+          "fixed inset-y-0 left-0 z-50 h-dvh w-72 max-w-[85vw] overflow-y-auto border-r border-b-0 shadow-xl",
+        className
+      )}
+      role={isMobileDrawer ? "dialog" : undefined}
+      aria-modal={isMobileDrawer ? true : undefined}
+      aria-label={isMobileDrawer ? "Dashboard menu" : undefined}
+    >
+      <SidebarHeader className="justify-between">
         <div>
           <p className="text-sm font-semibold tracking-[0.12em] text-sidebar-primary uppercase">
             Norra
@@ -83,6 +104,17 @@ export default function DashboardSidebar({
             Restaurant dashboard
           </p>
         </div>
+        {isMobileDrawer && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Close dashboard menu"
+            onClick={onClose}
+          >
+            <X aria-hidden="true" />
+          </Button>
+        )}
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
@@ -102,6 +134,7 @@ export default function DashboardSidebar({
                   period,
                   merchant_id: value,
                 });
+                onClose?.();
                 onNavigate(`/?${params.toString()}`);
               }}
             >
@@ -148,6 +181,7 @@ export default function DashboardSidebar({
                       if (!isActive) {
                         onTabChange(id);
                       }
+                      onClose?.();
                     }
                   }}
                   aria-current={isActive ? "page" : undefined}
