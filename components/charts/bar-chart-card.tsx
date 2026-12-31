@@ -5,6 +5,7 @@ import {
   BarChart,
   CartesianGrid,
   LabelList,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -44,6 +45,10 @@ interface BarChartCardProps<T extends object> {
   };
   showValueLabels?: boolean;
   layout?: "vertical" | "horizontal";
+  className?: string;
+  referenceLine?: {
+    value: number;
+  };
 }
 
 export default function BarChartCard<T extends object>({
@@ -64,8 +69,10 @@ export default function BarChartCard<T extends object>({
   margin,
   showValueLabels = true,
   layout = "vertical",
+  className,
+  referenceLine,
 }: BarChartCardProps<T>) {
-  const formatNumber = (value: number | string) => {
+  const formatNumber = (value: unknown) => {
     const numeric = Number(value ?? 0);
 
     if (valueFormat === "decimal-one") {
@@ -83,22 +90,22 @@ export default function BarChartCard<T extends object>({
     return Number.isFinite(numeric) ? String(Math.round(numeric)) : "0";
   };
 
-  const formatTooltipValue = (value: any, name?: string | number) => {
+  const formatTooltipValue = (value: unknown, name?: string | number) => {
     const label = tooltipLabel ?? String(name ?? barName ?? valueKey);
     return [formatNumber(value), label] as [string, string];
   };
 
-  const formatValueLabel = (value: any) => formatNumber(value);
+  const formatValueLabel = (value: unknown) => formatNumber(value);
   const isHorizontal = layout === "horizontal";
 
   if (data.length === 0) {
     return (
-      <Card>
+      <Card className={className}>
         <CardHeader>
           <CardTitle>{title}</CardTitle>
           <CardDescription>{description}</CardDescription>
         </CardHeader>
-        <CardContent className="text-sm text-muted-foreground">
+        <CardContent className="text-muted-foreground text-sm">
           No data available for the selected period.
         </CardContent>
       </Card>
@@ -106,7 +113,7 @@ export default function BarChartCard<T extends object>({
   }
 
   return (
-    <Card>
+    <Card className={className}>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
@@ -182,6 +189,16 @@ export default function BarChartCard<T extends object>({
                 formatter={formatTooltipValue}
                 cursor={{ fill: "var(--muted)" }}
               />
+              {referenceLine && (
+                <ReferenceLine
+                  {...(isHorizontal
+                    ? { x: referenceLine.value }
+                    : { y: referenceLine.value })}
+                  stroke="var(--muted-foreground)"
+                  strokeDasharray="4 4"
+                  strokeWidth={2}
+                />
+              )}
               <Bar
                 dataKey={valueKey}
                 fill={barColor ?? "var(--chart-1)"}
